@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drive Search Engine | Admin Panel</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary: #6366f1;
+            --secondary: #a855f7;
+            --bg: #0f172a;
+            --card-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #22d3ee;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background-color: var(--bg); background-image: radial-gradient(circle at top right, #1e1b4b, #0f172a); color: var(--text-main); min-height: 100vh; overflow-x: hidden; }
+        .container { display: grid; grid-template-columns: 280px 1fr; min-height: 100vh; }
+
+        aside { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(10px); border-right: 1px solid var(--glass-border); padding: 2rem; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 2rem; }
+        .logo { font-size: 1.5rem; font-weight: 700; background: linear-gradient(to right, var(--primary), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 1rem; }
+        .filter-group { margin-bottom: 1.5rem; }
+        .filter-group h3 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 1rem; }
+        .nav-list { list-style: none; }
+        .nav-item { padding: 0.6rem 1rem; border-radius: 8px; cursor: pointer; transition: all 0.3s; color: var(--text-muted); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }
+        .nav-item:hover, .nav-item.active { background: var(--card-bg); color: var(--accent); }
+
+        main { padding: 2rem; max-width: 1200px; margin: 0 auto; width: 100%; }
+        .search-container { position: relative; margin-bottom: 3rem; }
+        #search-input { width: 100%; padding: 1.2rem 1.5rem 1.2rem 3.5rem; background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 15px; color: white; font-size: 1.1rem; backdrop-filter: blur(5px); transition: 0.3s; }
+        #search-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 20px rgba(99, 102, 241, 0.2); }
+        .search-icon { position: absolute; left: 1.2rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+
+        .results-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; }
+        .card { background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 16px; padding: 1.5rem; transition: transform 0.3s, border-color 0.3s; display: flex; flex-direction: column; gap: 1rem; animation: fadeIn 0.5s ease forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .card:hover { transform: translateY(-5px); border-color: var(--primary); }
+        
+        .card-type { font-size: 0.7rem; text-transform: uppercase; padding: 4px 10px; border-radius: 20px; width: fit-content; font-weight: 700; background: rgba(99, 102, 241, 0.2); color: var(--accent); }
+        
+        .card-title { font-size: 1.1rem; font-weight: 600; line-height: 1.4; }
+        .card-meta { color: var(--text-muted); font-size: 0.85rem; }
+        .card-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+        .tag { font-size: 0.7rem; background: rgba(255,255,255,0.05); padding: 2px 8px; border-radius: 4px; }
+        .btn-open { margin-top: auto; background: var(--primary); color: white; text-decoration: none; padding: 10px; border-radius: 8px; text-align: center; font-weight: 600; transition: 0.3s; }
+        .btn-open:hover { background: var(--secondary); }
+        .empty-state { text-align: center; padding: 4rem; grid-column: 1 / -1; }
+
+        @media (max-width: 768px) { .container { grid-template-columns: 1fr; } aside { display: none; } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <aside id="sidebar">
+        <div class="logo">EduDrive AI</div>
+        <div class="filter-group">
+            <h3>Filières & Semestres</h3>
+            <div id="dynamic-nav" class="nav-list"></div>
+        </div>
+        <div class="filter-group">
+            <h3>Type de document</h3>
+            <div id="type-filters" class="nav-list"></div>
+        </div>
+    </aside>
+
+    <main>
+        <div class="search-container">
+            <i class="fa-solid fa-magnifying-glass search-icon"></i>
+            <input type="text" id="search-input" placeholder="Rechercher un document...">
+        </div>
+        <div id="results-info" style="margin-bottom: 1rem; color: var(--text-muted); font-size: 0.9rem;"></div>
+        <div class="results-grid" id="results-grid"></div>
+    </main>
+</div>
+
+<script>
+    /* ==========================================
+       1. BASE DE DONNÉES (FILES_DB)
+       ========================================== */
+    const FILES_DB = [
+        {
+            id: 1,
+            titre: "SMPC-S2",
+            lien: "https://drive.google.com/drive/folders/1hG_tTYZnqeAxRv1cvjemqQdtP2Qiq--N?usp=drive_link",
+            module: "S2",
+            filiere: "SMPC",
+            semestre: "S2",
+            type: "les module S2",
+            keywords: ["TD", "CORRECTION", "2026", "SMPC", "S2"],
+            description: "",
+            date: "2026"
+        }
+    ];
+
+    /* ==========================================
+       2. LOGIQUE APPLICATIVE
+       ========================================== */
+    const resultsGrid = document.getElementById('results-grid');
+    const searchInput = document.getElementById('search-input');
+    const dynamicNav = document.getElementById('dynamic-nav');
+    const typeFilters = document.getElementById('type-filters');
+    const resultsInfo = document.getElementById('results-info');
+
+    let currentFilter = { filiere: null, semestre: null, type: null };
+
+    function initApp() {
+        generateDynamicMenu();
+        renderResults(FILES_DB);
+    }
+
+    function generateDynamicMenu() {
+        const categories = [...new Set(FILES_DB.map(f => `${f.semestre} ${f.filiere}`))].sort();
+        const types = [...new Set(FILES_DB.map(f => f.type))].sort();
+
+        dynamicNav.innerHTML = `<div class="nav-item active" onclick="filterBy('all')"><i class="fa-solid fa-border-all"></i> Tout voir</div>`;
+        categories.forEach(cat => {
+            const [s, f] = cat.split(' ');
+            dynamicNav.innerHTML += `<div class="nav-item" onclick="filterBy('cat', '${f}', '${s}')"><i class="fa-solid fa-graduation-cap"></i> ${cat}</div>`;
+        });
+
+        typeFilters.innerHTML = '';
+        types.forEach(t => {
+            typeFilters.innerHTML += `<div class="nav-item" onclick="filterBy('type', '${t}')"><i class="fa-solid fa-file-lines"></i> ${t}</div>`;
+        });
+    }
+
+    function searchEngine(query) {
+        const q = query.toLowerCase().trim();
+        if (q === "") return applyCategoryFilter(FILES_DB);
+        return FILES_DB.filter(file => {
+            const matchTitle = file.titre.toLowerCase().includes(q);
+            const matchModule = file.module.toLowerCase().includes(q);
+            const matchKeywords = file.keywords.some(kw => kw.toLowerCase().includes(q));
+            return matchTitle || matchModule || matchKeywords;
+        });
+    }
+
+    function filterBy(mode, val1, val2) {
+        const items = document.querySelectorAll('.nav-item');
+        items.forEach(el => el.classList.remove('active'));
+        if(event) event.currentTarget.classList.add('active');
+
+        if (mode === 'all') {
+            currentFilter = { filiere: null, semestre: null, type: null };
+            searchInput.value = "";
+        } else if (mode === 'cat') {
+            currentFilter.filiere = val1;
+            currentFilter.semestre = val2;
+        } else if (mode === 'type') {
+            currentFilter.type = val1;
+        }
+        renderResults(applyCategoryFilter(FILES_DB));
+    }
+
+    function applyCategoryFilter(data) {
+        return data.filter(f => {
+            const filMatch = currentFilter.filiere ? f.filiere === currentFilter.filiere : true;
+            const semMatch = currentFilter.semestre ? f.semestre === currentFilter.semestre : true;
+            const typeMatch = currentFilter.type ? f.type === currentFilter.type : true;
+            return filMatch && semMatch && typeMatch;
+        });
+    }
+
+    function renderResults(files) {
+        resultsGrid.innerHTML = "";
+        if (files.length === 0) {
+            resultsGrid.innerHTML = `<div class="empty-state"><h2>Aucun document trouvé</h2><p>Base vide ou aucun résultat pour cette recherche.</p></div>`;
+            resultsInfo.innerText = "0 résultat";
+            return;
+        }
+        resultsInfo.innerText = `${files.length} document(s) trouvé(s)`;
+
+        files.forEach(file => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `
+                <div class="card-type">${file.type}</div>
+                <h2 class="card-title">${file.titre}</h2>
+                <div class="card-meta">
+                    <p><i class="fa-solid fa-book"></i> Module: ${file.module}</p>
+                    <p><i class="fa-solid fa-layer-group"></i> ${file.filiere} • ${file.semestre}</p>
+                </div>
+                <div class="card-tags">${file.keywords.map(kw => `<span class="tag">#${kw}</span>`).join('')}</div>
+                <a href="${file.lien}" target="_blank" class="btn-open">Ouvrir le dossier</a>
+            `;
+            resultsGrid.appendChild(card);
+        });
+    }
+
+    searchInput.addEventListener('input', (e) => renderResults(searchEngine(e.target.value)));
+    window.addEventListener('DOMContentLoaded', initApp);
+</script>
+
+</body>
+</html>
